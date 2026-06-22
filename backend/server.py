@@ -1,88 +1,210 @@
-from fastapi import FastAPI, APIRouter
+from fastapi import FastAPI, APIRouter, Request, HTTPException, Depends
 from dotenv import load_dotenv
 from starlette.middleware.cors import CORSMiddleware
 from motor.motor_asyncio import AsyncIOMotorClient
 import os
 import logging
 from pathlib import Path
-from pydantic import BaseModel, Field, ConfigDict
-from typing import List
-import uuid
+from pydantic import BaseModel, EmailStr, Field
+from typing import List, Optional, Any
 from datetime import datetime, timezone
-
+from bson import ObjectId
 
 ROOT_DIR = Path(__file__).parent
 load_dotenv(ROOT_DIR / '.env')
 
-# MongoDB connection
+import calc
+from auth import (hash_password, verify_password, create_access_token,
+                  get_user_from_request)
+
 mongo_url = os.environ['MONGO_URL']
 client = AsyncIOMotorClient(mongo_url)
 db = client[os.environ['DB_NAME']]
 
-# Create the main app without a prefix
 app = FastAPI()
-
-# Create a router with the /api prefix
 api_router = APIRouter(prefix="/api")
 
+logging.basicConfig(level=logging.INFO,
+                    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s')
+logger = logging.getLogger(__name__)
 
-# Define Models
-class StatusCheck(BaseModel):
-    model_config = ConfigDict(extra="ignore")  # Ignore MongoDB's _id field
-    
-    id: str = Field(default_factory=lambda: str(uuid.uuid4()))
-    client_name: str
-    timestamp: datetime = Field(default_factory=lambda: datetime.now(timezone.utc))
 
-class StatusCheckCreate(BaseModel):
-    client_name: str
+# ---------- Models ----------
+class RegisterInput(BaseModel):
+    name: str
+    email: EmailStr
+    password: str = Field(min_length=6)
 
-# Add your routes to the router instead of directly to app
+
+class LoginInput(BaseModel):
+    email: EmailStr
+    password: str
+
+
+class Fiscalite(BaseModel):
+    active: bool = False
+    regime: str = "nue"  # nue | micro_bic | lmnp_reel
+    tmi: float = 30
+
+
+class ProjectInput(BaseModel):
+    prix_bien: float = 0
+    frais_notaire_pct: float = 8
+    travaux: float = 0
+    apport: float = 0
+    loyer_mensuel: float = 0
+    charges_copro_annuel: float = 0
+    taxe_fonciere: float = 0
+    assurance_pno: float = 0
+    gestion_pct: float = 0
+    vacance_pct: float = 0
+    taux_credit: float = 0
+    duree_credit: int = 0
+    assurance_credit_pct: float = 0
+    fiscalite: Optional[Fiscalite] = None
+
+
+class SimulationInput(BaseModel):
+    nom: str
+    inputs: dict
+
+
+async def current_user(request: Request) -> dict:
+    return await get_user_from_request(request, db)
+
+
+def serialize_user(u: dict) -> dict:
+    return {"id": u["id"], "name": u.get("name"), "email": u.get("email"),
+            "role": u.get("role", "user")}
+
+
+# ---------- Auth routes ----------
+@api_router.post("/auth/register")
+async def register(data: RegisterInput):
+    email = data.email.lower()
+    if await db.users.find_one({"email": email}):
+        raise HTTPException(status_code=400, detail="Cet email est deja utilise")
+    doc = {
+        "name": data.name,
+        "email": email,
+        "password_hash": hash_password(data.password),
+        "role": "user",
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    res = await db.users.insert_one(doc)
+    uid = str(res.inserted_id)
+    token = create_access_token(uid, email)
+    return {"token": token, "user": {"id": uid, "name": data.name, "email": email, "role": "user"}}
+
+
+@api_router.post("/auth/login")
+async def login(data: LoginInput):
+    email = data.email.lower()
+    user = await db.users.find_one({"email": email})
+    if not user or not verify_password(data.password, user["password_hash"]):
+        raise HTTPException(status_code=401, detail="Email ou mot de passe incorrect")
+    uid = str(user["_id"])
+    token = create_access_token(uid, email)
+    return {"token": token, "user": {"id": uid, "name": user.get("name"),
+            "email": email, "role": user.get("role", "user")}}
+
+
+@api_router.get("/auth/me")
+async def me(user: dict = Depends(current_user)):
+    return serialize_user(user)
+
+
+# ---------- Calcul routes ----------
+@api_router.post("/calculate")
+async def calculate(project: ProjectInput):
+    return calc.compute(project.model_dump())
+
+
+@api_router.get("/formulas")
+async def formulas():
+    return {"formulas": calc.FORMULAS, "ps_rate": calc.PS_RATE}
+
+
+# ---------- Simulations (CRUD) ----------
+@api_router.post("/simulations")
+async def create_simulation(data: SimulationInput, user: dict = Depends(current_user)):
+    results = calc.compute(data.inputs)
+    doc = {
+        "user_id": user["id"],
+        "nom": data.nom,
+        "inputs": data.inputs,
+        "results": results,
+        "created_at": datetime.now(timezone.utc).isoformat(),
+    }
+    res = await db.simulations.insert_one(doc)
+    doc["id"] = str(res.inserted_id)
+    doc.pop("_id", None)
+    return doc
+
+
+@api_router.get("/simulations")
+async def list_simulations(user: dict = Depends(current_user)):
+    cursor = db.simulations.find({"user_id": user["id"]}).sort("created_at", -1)
+    out = []
+    async for d in cursor:
+        d["id"] = str(d["_id"])
+        d.pop("_id", None)
+        out.append(d)
+    return out
+
+
+@api_router.get("/simulations/{sim_id}")
+async def get_simulation(sim_id: str, user: dict = Depends(current_user)):
+    d = await db.simulations.find_one({"_id": ObjectId(sim_id), "user_id": user["id"]})
+    if not d:
+        raise HTTPException(status_code=404, detail="Simulation introuvable")
+    d["id"] = str(d["_id"])
+    d.pop("_id", None)
+    return d
+
+
+@api_router.delete("/simulations/{sim_id}")
+async def delete_simulation(sim_id: str, user: dict = Depends(current_user)):
+    res = await db.simulations.delete_one({"_id": ObjectId(sim_id), "user_id": user["id"]})
+    if res.deleted_count == 0:
+        raise HTTPException(status_code=404, detail="Simulation introuvable")
+    return {"ok": True}
+
+
 @api_router.get("/")
 async def root():
-    return {"message": "Hello World"}
+    return {"message": "Rentaplus API"}
 
-@api_router.post("/status", response_model=StatusCheck)
-async def create_status_check(input: StatusCheckCreate):
-    status_dict = input.model_dump()
-    status_obj = StatusCheck(**status_dict)
-    
-    # Convert to dict and serialize datetime to ISO string for MongoDB
-    doc = status_obj.model_dump()
-    doc['timestamp'] = doc['timestamp'].isoformat()
-    
-    _ = await db.status_checks.insert_one(doc)
-    return status_obj
 
-@api_router.get("/status", response_model=List[StatusCheck])
-async def get_status_checks():
-    # Exclude MongoDB's _id field from the query results
-    status_checks = await db.status_checks.find({}, {"_id": 0}).to_list(1000)
-    
-    # Convert ISO string timestamps back to datetime objects
-    for check in status_checks:
-        if isinstance(check['timestamp'], str):
-            check['timestamp'] = datetime.fromisoformat(check['timestamp'])
-    
-    return status_checks
-
-# Include the router in the main app
 app.include_router(api_router)
 
 app.add_middleware(
     CORSMiddleware,
-    allow_credentials=True,
+    allow_credentials=False,
     allow_origins=os.environ.get('CORS_ORIGINS', '*').split(','),
     allow_methods=["*"],
     allow_headers=["*"],
 )
 
-# Configure logging
-logging.basicConfig(
-    level=logging.INFO,
-    format='%(asctime)s - %(name)s - %(levelname)s - %(message)s'
-)
-logger = logging.getLogger(__name__)
+
+@app.on_event("startup")
+async def startup():
+    await db.users.create_index("email", unique=True)
+    admin_email = os.environ.get("ADMIN_EMAIL", "demo@rentaplus.fr").lower()
+    admin_password = os.environ.get("ADMIN_PASSWORD", "Demo1234!")
+    existing = await db.users.find_one({"email": admin_email})
+    if existing is None:
+        await db.users.insert_one({
+            "name": "Compte Demo",
+            "email": admin_email,
+            "password_hash": hash_password(admin_password),
+            "role": "admin",
+            "created_at": datetime.now(timezone.utc).isoformat(),
+        })
+    elif not verify_password(admin_password, existing["password_hash"]):
+        await db.users.update_one({"email": admin_email},
+                                  {"$set": {"password_hash": hash_password(admin_password)}})
+
 
 @app.on_event("shutdown")
 async def shutdown_db_client():

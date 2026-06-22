@@ -1,0 +1,42 @@
+{
+  "summary": "Full backend + frontend e2e testing of Rentaplus (FR real estate profitability simulator). 12/12 pytest backend tests pass: /api/formulas, /api/calculate (with leviers, fiscalite active, profitable case), JWT auth (login/register/me/duplicate/invalid), Simulations CRUD and user isolation. Playwright e2e covered Landing -> Simulator wizard (3 steps) -> toggle fiscalite (regime/TMI) -> calculate -> verdict 'Non rentable en l'etat' with leviers loyer+prix+apport -> demo login -> dashboard -> save sim -> open sim -> delete sim. All critical flows green.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/simulations/{id}", "issue": "ObjectId(sim_id) raises bson.errors.InvalidId (500) when an invalid id format is passed (e.g. random string). Wrap in try/except -> 404."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results.jsx charts", "issues": ["Recharts emits repeated console warnings 'The width(-1) and height(-1) of chart should be greater than 0'. ResponsiveContainer parent likely missing explicit minHeight/aspect. Cosmetic only - charts render correctly after layout settles."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [
+    "(Minor) Guard ObjectId() parsing in /api/simulations/{id} GET and DELETE so invalid id strings return 404 instead of 500.",
+    "(Minor) Fix recharts ResponsiveContainer parent sizing in Results.jsx to remove width=-1/height=-1 console warnings (add explicit min-height or aspect)."
+  ],
+  "critical_code_review_comments": [
+    "auth.py also accepts cookies (access_token) but frontend only uses Bearer header in localStorage. Mixed strategy is fine but document it; otherwise consider removing cookie fallback for clarity.",
+    "server.py uses deprecated @app.on_event('startup'/'shutdown'); FastAPI recommends lifespan context manager. Not breaking.",
+    "Demo seed in startup() updates password if changed - idempotent admin seed, good.",
+    "/api/calculate accepts ProjectInput but treats all fields as optional with defaults 0; that's permissive but matches FE wizard expected behaviour.",
+    "compute() in calc.py: _binary_search may not converge when loyer == 0 (loyer*4 == 0 -> degenerate). Currently wrapped in try/except so it just yields no levier - acceptable.",
+    "Simulator.jsx default fiscalite import re-merges nested dict on load - good defensive merging."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (new pytest suite)"
+  ],
+  "success_rate": {"backend": "100% (12/12)", "frontend": "100% (all flows: landing CTA, wizard nav, toggle fiscalite, calculate+verdict+leviers, login, save sim, open sim, delete sim)"},
+  "test_credentials": "demo@rentaplus.fr / Demo1234! (admin) - works",
+  "seed_data_creation": "Test users with TEST_ prefix created via /api/auth/register inside tests; one UI sim 'TEST_UI_sim' saved & deleted via Playwright. Demo account 'Projet Demo' card already existed before testing.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend test suite at /app/backend/tests/backend_test.py (12 tests, pytest). Run: pytest backend/tests/backend_test.py -v. Frontend at https://invest-simulator-51.preview.emergentagent.com. Demo login demo@rentaplus.fr / Demo1234!. Default Simulator form produces non_rentable verdict + leviers (loyer, prix, apport). Save flow opens dialog with sim-name-input; user must be logged-in. Chart console warnings are cosmetic.",
+  "rca of the issue": "No blocking issues. Minor recharts warning suggests ResponsiveContainer renders before parent has measurable size (e.g., inside collapsing flex). Fix by adding explicit height (h-64) on the wrapping div or aspect prop. ObjectId 500 is purely defensive: invalid path params should return 4xx."
+}
