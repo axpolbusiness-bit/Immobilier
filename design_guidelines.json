@@ -1,0 +1,93 @@
+{
+  "project_context": {
+    "app_name": "Testeur de Rentabilité Immobilière",
+    "domain": "Real Estate Investment / Finance",
+    "target_audience": "Real estate investors (beginners and pros)",
+    "language": "FRENCH",
+    "tone": "Reassuring, clear, result-oriented, authoritative"
+  },
+  "theme_and_archetype": {
+    "theme": "Light",
+    "archetype": "Archetype 4: Swiss & High-Contrast",
+    "reasoning": "Real estate investment requires trust, objective data, and clarity. A Swiss high-contrast approach prioritizes legibility of financial numbers, functional use of color (red/green), and a modern, high-end feel."
+  },
+  "colors": {
+    "background": "#FFFFFF",
+    "surface": "#F9FAFB",
+    "surface_alt": "#F1F5F9",
+    "primary": "#0F172A",
+    "secondary": "#3B82F6",
+    "accent_success": "#10B981",
+    "accent_danger": "#EF4444",
+    "text_primary": "#020617",
+    "text_secondary": "#475569",
+    "border": "#E2E8F0"
+  },
+  "typography": {
+    "heading_font": "Cabinet Grotesk",
+    "body_font": "IBM Plex Sans",
+    "scales": {
+      "h1": "text-4xl sm:text-5xl lg:text-6xl tracking-tight font-bold",
+      "h2": "text-2xl sm:text-3xl lg:text-4xl tracking-tight font-semibold",
+      "h3": "text-xl sm:text-2xl tracking-tight font-medium",
+      "h4": "text-lg sm:text-xl font-medium",
+      "body": "text-base leading-relaxed",
+      "small": "text-sm",
+      "overline": "text-xs uppercase tracking-[0.2em] font-semibold text-text_secondary"
+    },
+    "rules": "Never use Inter for headings. Ensure tight letter spacing for headings. IBM Plex Sans is mandatory for body and numbers to ensure high legibility of financial data."
+  },
+  "spacing_and_layout": {
+    "general_spacing": "Generous spacing philosophy. Use p-6, p-8, p-12 for containers. Containers with borders must have internal padding (p-6 or p-8) to prevent text collision.",
+    "landing_page_grid": "Mode A: Tetris Grid. grid-cols-1 md:grid-cols-8 lg:grid-cols-12 with wide gaps (gap-8 to gap-12). Prioritize asymmetry.",
+    "dashboard_grid": "Mode B: Control Room Grid. grid-cols-1 md:grid-cols-3 lg:grid-cols-4 with tight gaps (gap-4 or gap-6). Every pixel utilized, h-full on children.",
+    "surface_strategy": "Grid Borders (The Technical Look). Expose the skeleton. Use 1px subtle borders (border-border) with flat backgrounds. Avoid heavy drop shadows. Crisp edges."
+  },
+  "motion_and_interaction": {
+    "hover_states": "Interactive elements must have a slight lift (-translate-y-1) and explicit text color change. Hover states should be a lighter hue of the active state.",
+    "form_flow": "Use smooth staggered entrance animations for the multi-step property input form. Micro-interactions for toggle switches (taxation).",
+    "transitions": "transition-all duration-200 ease-out"
+  },
+  "components": {
+    "buttons": "Minimalist, flat. Primary buttons use #0F172A background with white text. High contrast focus rings.",
+    "inputs_and_forms": "Shadcn UI heavily customized to remove the default Vercel look. Use flat borders, no shadows. Must be fluid and divided into logical steps (Property, Loan, Taxation).",
+    "cards": "Go cardless or use sharp rectangular geometries with max 4px border-radius. 1px borders.",
+    "charts": "Recharts or Shadcn Charts for Cash-flow evolution (line/bar) and Expense breakdown (donut).",
+    "tables": "Shadcn Table for the loan amortization schedule. Dense, data-rich, yet highly readable."
+  },
+  "media": {
+    "hero_image": {
+      "url": "https://images.pexels.com/photos/9458996/pexels-photo-9458996.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Minimalist white panel facade of a modern building against cloudy sky. Use for landing page hero section."
+    },
+    "interior_context_image": {
+      "url": "https://images.pexels.com/photos/29012619/pexels-photo-29012619.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+      "description": "Minimalist living room with soft white sofas. Use for feature section on landing page."
+    },
+    "abstract_architecture": {
+      "url": "https://images.unsplash.com/photo-1487958449943-2429e8be8625?crop=entropy&cs=srgb&fm=jpg&ixid=M3w3NDQ2NDF8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBhcmNoaXRlY3R1cmUlMjBidWlsZGluZ3xlbnwwfHx8fDE3ODIxNDE1Mjd8MA&ixlib=rb-4.1.0&q=85",
+      "description": "White concrete building. Use as subtle background or empty state illustration."
+    }
+  },
+  "icons": {
+    "library": "@phosphor-icons/react",
+    "installation": "yarn add @phosphor-icons/react",
+    "usage": "Use Phosphor Icons for dense dashboard metrics and sidebar navigation. Consistent duotone or regular weight."
+  },
+  "accessibility_and_testing": {
+    "contrast": "Normal text minimum 4.5:1. Red/Green text must be accessible against white/gray backgrounds.",
+    "testing_attributes": "CRITICAL: All interactive and key informational elements MUST include `data-testid` attribute in kebab-case based on role (e.g., `data-testid=\"calculate-yield-button\"`, `data-testid=\"net-yield-result\"`)."
+  },
+  "instructions_to_main_agent": [
+    "1. All text and UI elements MUST be in FRENCH.",
+    "2. Start with a presentation landing page featuring a clear CTA 'Tester un projet' leading to the auth/form flow.",
+    "3. Implement JWT + Google Auth for users to save their simulations.",
+    "4. The property input form MUST be a hyper-fluid, multi-step wizard. Group fields logically: 1. Property Details, 2. Financials/Loan, 3. Taxation (optional).",
+    "5. The Taxation section is OPTIONAL and controlled by a toggle switch. If activated, show options: location nue, LMNP réel, micro-BIC.",
+    "6. Results Dashboard MUST use color coding strictly: Green (#10B981) for profitable yields and positive cash-flow, Red (#EF4444) for negative.",
+    "7. Implement visual charts (cash-flow evolution, expense breakdown) using Shadcn Charts or Recharts.",
+    "8. Final Verdict Table: Clearly state if the project is profitable. Provide actionable 'levers' to improve profitability if it's not (e.g., Target purchase price, Target rent).",
+    "9. Create a 'Tableau de bord' (Dashboard) showing a list of saved simulations for the logged-in user.",
+    "10. Apply the specified typography (Cabinet Grotesk for headings, IBM Plex Sans for body/numbers) and follow the spacing/grid protocols."
+  ]
+}
