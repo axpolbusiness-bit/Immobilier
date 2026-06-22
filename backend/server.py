@@ -153,9 +153,16 @@ async def list_simulations(user: dict = Depends(current_user)):
     return out
 
 
+def parse_object_id(sim_id: str) -> ObjectId:
+    try:
+        return ObjectId(sim_id)
+    except Exception:
+        raise HTTPException(status_code=404, detail="Simulation introuvable")
+
+
 @api_router.get("/simulations/{sim_id}")
 async def get_simulation(sim_id: str, user: dict = Depends(current_user)):
-    d = await db.simulations.find_one({"_id": ObjectId(sim_id), "user_id": user["id"]})
+    d = await db.simulations.find_one({"_id": parse_object_id(sim_id), "user_id": user["id"]})
     if not d:
         raise HTTPException(status_code=404, detail="Simulation introuvable")
     d["id"] = str(d["_id"])
@@ -165,7 +172,7 @@ async def get_simulation(sim_id: str, user: dict = Depends(current_user)):
 
 @api_router.delete("/simulations/{sim_id}")
 async def delete_simulation(sim_id: str, user: dict = Depends(current_user)):
-    res = await db.simulations.delete_one({"_id": ObjectId(sim_id), "user_id": user["id"]})
+    res = await db.simulations.delete_one({"_id": parse_object_id(sim_id), "user_id": user["id"]})
     if res.deleted_count == 0:
         raise HTTPException(status_code=404, detail="Simulation introuvable")
     return {"ok": True}
