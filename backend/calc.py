@@ -3,6 +3,11 @@ from typing import Optional
 
 PS_RATE = 0.172  # Prelevements sociaux (CSG/CRDS)
 
+# Impot sur les societes (IS) - baremes 2026
+IS_RATE_REDUCED = 0.15   # taux reduit PME jusqu'au seuil
+IS_RATE_NORMAL = 0.25    # taux normal au-dela
+IS_THRESHOLD = 42500     # seuil du taux reduit (par exercice de 12 mois)
+
 
 def annuity_payment(principal: float, annual_rate_pct: float, years: int) -> float:
     """Mensualite d'un pret a annuites constantes (hors assurance)."""
@@ -108,13 +113,22 @@ def compute(data: dict, with_levers: bool = True) -> dict:
         charges_deductibles = charges_exploitation
         if regime == "micro_bic":
             base_imposable = loyer_annuel * 0.5
+            impot_annuel = round(base_imposable * (tmi / 100 + PS_RATE), 2)
         elif regime == "lmnp_reel":
             amortissement_annuel = round(((prix * 0.85) + travaux) / 30, 2)
             base_imposable = max(0.0, loyer_effectif_annuel - charges_deductibles
                                  - interets_an1 - amortissement_annuel)
+            impot_annuel = round(base_imposable * (tmi / 100 + PS_RATE), 2)
+        elif regime == "sci_is":
+            # Societe a l'IS : amortissement du bien deductible, pas de prelevements sociaux
+            amortissement_annuel = round(((prix * 0.85) + travaux) / 30, 2)
+            base_imposable = max(0.0, loyer_effectif_annuel - charges_deductibles
+                                 - interets_an1 - amortissement_annuel)
+            impot_annuel = round(IS_RATE_REDUCED * min(base_imposable, IS_THRESHOLD)
+                                 + IS_RATE_NORMAL * max(0.0, base_imposable - IS_THRESHOLD), 2)
         else:  # location nue - micro foncier
             base_imposable = loyer_annuel * 0.7
-        impot_annuel = round(base_imposable * (tmi / 100 + PS_RATE), 2)
+            impot_annuel = round(base_imposable * (tmi / 100 + PS_RATE), 2)
 
     impot_mensuel = round(impot_annuel / 12, 2)
 
@@ -305,7 +319,7 @@ FORMULAS = [
     {
         "cle": "fiscalite",
         "nom": "Impot (selon regime)",
-        "formule": "Base imposable x (TMI + 17,2% de prelevements sociaux)",
-        "explication": "Location nue: abattement 30% (micro-foncier). Micro-BIC: abattement 50%. LMNP reel: charges + interets + amortissement deduits.",
+        "formule": "Base imposable x (TMI + 17,2% PS)  |  IS : 15% jusqu'a 42 500 EUR puis 25%",
+        "explication": "Location nue: abattement 30% (micro-foncier). Micro-BIC: abattement 50%. LMNP reel: charges + interets + amortissement deduits (TMI + PS). SCI a l'IS: charges + interets + amortissement deduits, imposes a 15% jusqu'a 42 500 EUR de benefice puis 25% (baremes 2026, sans prelevements sociaux).",
     },
 ]

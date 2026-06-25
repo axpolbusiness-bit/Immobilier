@@ -109,6 +109,68 @@ class TestCalculate:
         # cashflow_mensuel uses after-tax when active
         assert d["cashflow_mensuel"] == d["cashflow_apres_impot"]
 
+    # --- SCI IS regime (new) ---
+    def test_calculate_sci_is_reduced_rate(self, http):
+        """Base < 42500 EUR -> 15% IS, no PS."""
+        payload = {
+            "prix_bien": 150000, "frais_notaire_pct": 8, "travaux": 10000, "apport": 50000,
+            "loyer_mensuel": 1500, "taxe_fonciere": 900,
+            "taux_credit": 3.5, "duree_credit": 20, "assurance_credit_pct": 0.36,
+            "fiscalite": {"active": True, "regime": "sci_is", "tmi": 30},
+        }
+        r = http.post(f"{API}/calculate", json=payload)
+        assert r.status_code == 200, r.text
+        d = r.json()
+        assert d["fiscalite_active"] is True
+        assert d["regime"] == "sci_is"
+        # Base imposable expected ~8315 EUR
+        assert 8000 < d["base_imposable"] < 8700, f"base_imposable={d['base_imposable']}"
+        # 15% reduced rate -> ~1247 EUR ; verify EXACTLY 15% (no PS)
+        expected_impot = round(0.15 * d["base_imposable"], 2)
+        assert abs(d["impot_annuel"] - expected_impot) < 0.5, \
+            f"impot_annuel={d['impot_annuel']} expected~{expected_impot}"
+        assert 1150 < d["impot_annuel"] < 1320, f"impot_annuel={d['impot_annuel']}"
+        # Amortissement: (150000*0.85 + 10000)/30 = 4583.33
+        assert abs(d["amortissement_annuel"] - 4583.33) < 1.0
+
+    def test_calculate_sci_is_high_base_uses_25pct_bracket(self, http):
+        """Base > 42500 EUR -> 15% on first 42500 + 25% on excess (no PS)."""
+        payload = {
+            "prix_bien": 150000, "frais_notaire_pct": 8, "travaux": 10000, "apport": 50000,
+            "loyer_mensuel": 8000,  # very high rent forces base > 42500
+            "taxe_fonciere": 900,
+            "taux_credit": 3.5, "duree_credit": 20, "assurance_credit_pct": 0.36,
+            "fiscalite": {"active": True, "regime": "sci_is", "tmi": 30},
+        }
+        r = http.post(f"{API}/calculate", json=payload)
+        assert r.status_code == 200
+        d = r.json()
+        base = d["base_imposable"]
+        assert base > 42500, f"Expected base > 42500, got {base}"
+        # Expected: 0.15*42500 + 0.25*(base-42500)
+        expected = round(0.15 * 42500 + 0.25 * (base - 42500), 2)
+        assert abs(d["impot_annuel"] - expected) < 1.0, \
+            f"impot_annuel={d['impot_annuel']} expected~{expected} (base={base})"
+        # Make sure it's NOT computed as TMI+PS (which would be base*0.472)
+        wrong_tmi_ps = base * (0.30 + 0.172)
+        assert abs(d["impot_annuel"] - wrong_tmi_ps) > 100, "SCI IS must not use TMI+PS"
+
+    def test_calculate_regression_other_regimes_still_use_tmi_ps(self, http):
+        """Regression: nue, micro_bic, lmnp_reel still apply TMI + 17.2% PS."""
+        base_payload = {**NEGATIVE_INPUTS, "loyer_mensuel": 1500, "apport": 50000}
+        # micro_bic: base = loyer_annuel * 0.5 ; impot = base * (tmi/100 + PS)
+        for regime in ("nue", "micro_bic", "lmnp_reel"):
+            p = {**base_payload, "fiscalite": {"active": True, "regime": regime, "tmi": 30}}
+            r = http.post(f"{API}/calculate", json=p)
+            assert r.status_code == 200, r.text
+            d = r.json()
+            assert d["regime"] == regime
+            if d["base_imposable"] > 0:
+                expected_with_ps = round(d["base_imposable"] * (0.30 + 0.172), 2)
+                # Allow tiny rounding diff
+                assert abs(d["impot_annuel"] - expected_with_ps) < 1.0, \
+                    f"{regime}: impot={d['impot_annuel']} expected~{expected_with_ps}"
+
     def test_calculate_profitable_no_leviers(self, http):
         # Very strong rent -> cashflow should be positive
         payload = {**NEGATIVE_INPUTS, "loyer_mensuel": 3000, "apport": 50000}

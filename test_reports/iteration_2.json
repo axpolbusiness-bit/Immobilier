@@ -1,0 +1,38 @@
+{
+  "summary": "Focused testing of two NEW Rentaplus features (an/mois per-field toggle + SCI IS regime) plus regression. Backend: 15/15 pytest tests pass including 3 new tests (test_calculate_sci_is_reduced_rate, test_calculate_sci_is_high_base_uses_25pct_bracket, test_calculate_regression_other_regimes_still_use_tmi_ps). The specified SCI IS payload yields base_imposable=8315.45 and impot_annuel=1247.32 (exact 15%), high-base scenario correctly applies 0.15*42500 + 0.25*(base-42500), nue/micro_bic/lmnp_reel still use TMI+17.2% PS. Frontend: period toggles convert correctly (Taxe 900<->75, Loyer 750<->9000, Copro 600<->50, PNO 150<->12.5) and buildPayload converts back so /api/calculate result is identical with /mois vs /an (cashflow=-402.01, rendement_net=3.66% in both cases). SCI IS shows 4 regime options, hides select-tmi, displays IS 2026 info note, and produces regime=sci_is in calc response. Regression: demo login -> /dashboard works, backend simulations CRUD all green.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/simulations/{id}", "issue": "Invalid ObjectId string still returns 500 (carryover from iter1, not blocking)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Simulator step 1 PeriodField", "issues": ["The /mois /an mini-toggle pill uses very small text (text-xs) and pale border; clear but a touch low-contrast on hover state (cosmetic, not blocking)."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "calc.py SCI IS bracket math is correct (15% up to 42500, 25% above) and uses max(0, base) like LMNP reel; deductions are charges+interets_an1+amortissement, no PS - matches the IS 2026 spec.",
+    "Simulator.jsx togglePeriod() converts the DISPLAYED value when the period changes - good UX. buildPayload() then re-normalises to backend units (loyer in mois, taxe/copro/pno in an), so server-side stays single-source-of-truth.",
+    "When regime === 'sci_is' the TMI select is correctly removed (not just disabled), avoiding stale TMI being sent. Backend ignores tmi for sci_is anyway, so this is defensive.",
+    "Minor: PeriodField shows 'EUR/an' suffix even though the input is bound to a state key whose value is now monthly when /mois active - the suffix update reflects the period correctly (EUR/mois vs EUR/an). Good.",
+    "Suggestion: the 4 SCI IS rate constants (IS_RATE_REDUCED, IS_RATE_NORMAL, IS_THRESHOLD) are hard-coded; consider exposing them via /api/formulas explanation (already updated) so the UI note stays in sync with backend if rates change."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added 3 SCI IS / regression tests)"
+  ],
+  "success_rate": {"backend": "100% (15/15)", "frontend": "100% on new features (period toggles, SCI IS flow, unit-conversion roundtrip)"},
+  "test_credentials": "demo@rentaplus.fr / Demo1234! - works",
+  "seed_data_creation": "Test user(s) created via /api/auth/register inside pytest (iso_* and test_user_* prefixed). No persistent UI seed needed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Backend suite at /app/backend/tests/backend_test.py (15 tests). Run: pytest backend/tests/backend_test.py -v. SCI IS uses calc.py constants IS_RATE_REDUCED=0.15, IS_RATE_NORMAL=0.25, IS_THRESHOLD=42500. Period state lives in Simulator.jsx 'periods' object; buildPayload normalises to backend units (loyer_mensuel monthly; charges_copro_annuel/taxe_fonciere/assurance_pno annual). The default scenario produces cashflow=-402.01 regardless of toggle period (verified). UI testids new: input-loyer-period-mois/-an, input-copro-period-*, input-taxe-period-*, input-pno-period-*.",
+  "rca of the issue": "No issues found. All target behaviour reproduced and verified end-to-end."
+}

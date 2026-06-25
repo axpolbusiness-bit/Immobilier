@@ -73,6 +73,47 @@ function NumField({ label, name, value, onChange, suffix, testid, step = "any" }
   );
 }
 
+function PeriodField({ label, name, value, period, onChange, onTogglePeriod, testid }) {
+  return (
+    <div className="space-y-1.5">
+      <div className="flex items-center justify-between gap-2">
+        <Label htmlFor={name}>{label}</Label>
+        <div className="flex overflow-hidden rounded border border-border text-xs font-medium">
+          {["mois", "an"].map((per) => (
+            <button
+              key={per}
+              type="button"
+              data-testid={`${testid}-period-${per}`}
+              onClick={() => onTogglePeriod(name, per)}
+              className={`px-2 py-0.5 transition-colors duration-200 ${
+                period === per
+                  ? "bg-primary text-primary-foreground"
+                  : "bg-background text-muted-foreground hover:bg-secondary"
+              }`}
+            >
+              /{per}
+            </button>
+          ))}
+        </div>
+      </div>
+      <div className="relative">
+        <Input
+          id={name}
+          type="number"
+          step="any"
+          data-testid={testid}
+          value={value}
+          onChange={(e) => onChange(name, e.target.value)}
+          className="font-tabular pr-20"
+        />
+        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+          EUR/{period}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 export default function Simulator() {
   const { user } = useAuth();
   const navigate = useNavigate();
@@ -80,6 +121,12 @@ export default function Simulator() {
 
   const [step, setStep] = useState(1);
   const [form, setForm] = useState(DEFAULTS);
+  const [periods, setPeriods] = useState({
+    loyer_mensuel: "mois",
+    charges_copro_annuel: "an",
+    taxe_fonciere: "an",
+    assurance_pno: "an",
+  });
   const [results, setResults] = useState(null);
   const [loading, setLoading] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -103,6 +150,17 @@ export default function Simulator() {
   const setField = (name, value) =>
     setForm((f) => ({ ...f, [name]: value === "" ? "" : Number(value) }));
 
+  const togglePeriod = (name, newPeriod) => {
+    if (periods[name] === newPeriod) return;
+    setForm((f) => {
+      const v = Number(f[name]) || 0;
+      const converted =
+        newPeriod === "mois" ? Math.round((v / 12) * 100) / 100 : Math.round(v * 12 * 100) / 100;
+      return { ...f, [name]: converted };
+    });
+    setPeriods((p) => ({ ...p, [name]: newPeriod }));
+  };
+
   const setFisc = (patch) =>
     setForm((f) => ({ ...f, fiscalite: { ...f.fiscalite, ...patch } }));
 
@@ -110,6 +168,11 @@ export default function Simulator() {
     const p = { ...data };
     Object.keys(p).forEach((k) => {
       if (k !== "fiscalite" && (p[k] === "" || p[k] === null)) p[k] = 0;
+    });
+    // Conversion vers les unites attendues par le backend
+    if (periods.loyer_mensuel === "an") p.loyer_mensuel = (Number(p.loyer_mensuel) || 0) / 12;
+    ["charges_copro_annuel", "taxe_fonciere", "assurance_pno"].forEach((k) => {
+      if (periods[k] === "mois") p[k] = (Number(p[k]) || 0) * 12;
     });
     return p;
   };
@@ -189,10 +252,10 @@ export default function Simulator() {
               <NumField label="Prix du bien" name="prix_bien" value={form.prix_bien} onChange={setField} suffix="EUR" testid="input-prix" />
               <NumField label="Frais de notaire" name="frais_notaire_pct" value={form.frais_notaire_pct} onChange={setField} suffix="%" testid="input-notaire" />
               <NumField label="Travaux" name="travaux" value={form.travaux} onChange={setField} suffix="EUR" testid="input-travaux" />
-              <NumField label="Loyer mensuel (hors charges)" name="loyer_mensuel" value={form.loyer_mensuel} onChange={setField} suffix="EUR" testid="input-loyer" />
-              <NumField label="Charges copro non recuperables / an" name="charges_copro_annuel" value={form.charges_copro_annuel} onChange={setField} suffix="EUR" testid="input-copro" />
-              <NumField label="Taxe fonciere / an" name="taxe_fonciere" value={form.taxe_fonciere} onChange={setField} suffix="EUR" testid="input-taxe" />
-              <NumField label="Assurance PNO / an" name="assurance_pno" value={form.assurance_pno} onChange={setField} suffix="EUR" testid="input-pno" />
+              <PeriodField label="Loyer (hors charges)" name="loyer_mensuel" value={form.loyer_mensuel} period={periods.loyer_mensuel} onChange={setField} onTogglePeriod={togglePeriod} testid="input-loyer" />
+              <PeriodField label="Charges copro non recuperables" name="charges_copro_annuel" value={form.charges_copro_annuel} period={periods.charges_copro_annuel} onChange={setField} onTogglePeriod={togglePeriod} testid="input-copro" />
+              <PeriodField label="Taxe fonciere" name="taxe_fonciere" value={form.taxe_fonciere} period={periods.taxe_fonciere} onChange={setField} onTogglePeriod={togglePeriod} testid="input-taxe" />
+              <PeriodField label="Assurance PNO" name="assurance_pno" value={form.assurance_pno} period={periods.assurance_pno} onChange={setField} onTogglePeriod={togglePeriod} testid="input-pno" />
               <NumField label="Frais de gestion" name="gestion_pct" value={form.gestion_pct} onChange={setField} suffix="% loyer" testid="input-gestion" />
               <NumField label="Vacance locative" name="vacance_pct" value={form.vacance_pct} onChange={setField} suffix="%" testid="input-vacance" />
             </div>
@@ -248,22 +311,32 @@ export default function Simulator() {
                         <SelectItem value="nue">Location nue (micro-foncier)</SelectItem>
                         <SelectItem value="micro_bic">LMNP micro-BIC</SelectItem>
                         <SelectItem value="lmnp_reel">LMNP au reel</SelectItem>
+                        <SelectItem value="sci_is">SCI a l'IS (impot sur les societes)</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
-                  <div className="space-y-1.5">
-                    <Label>Tranche marginale d'imposition (TMI)</Label>
-                    <Select value={String(fisc.tmi)} onValueChange={(v) => setFisc({ tmi: Number(v) })}>
-                      <SelectTrigger data-testid="select-tmi">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {[0, 11, 30, 41, 45].map((t) => (
-                          <SelectItem key={t} value={String(t)}>{t} %</SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {fisc.regime === "sci_is" ? (
+                    <div className="flex items-end">
+                      <p className="rounded border border-border bg-secondary/40 p-3 text-xs leading-relaxed text-muted-foreground">
+                        IS 2026 : 15 % jusqu'a 42 500 EUR de benefice, puis 25 %. Amortissement du
+                        bien deductible, sans prelevements sociaux.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="space-y-1.5">
+                      <Label>Tranche marginale d'imposition (TMI)</Label>
+                      <Select value={String(fisc.tmi)} onValueChange={(v) => setFisc({ tmi: Number(v) })}>
+                        <SelectTrigger data-testid="select-tmi">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {[0, 11, 30, 41, 45].map((t) => (
+                            <SelectItem key={t} value={String(t)}>{t} %</SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  )}
                 </div>
               )}
             </div>
