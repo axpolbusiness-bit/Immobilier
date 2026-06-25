@@ -1,0 +1,39 @@
+{
+  "summary": "Frontend testing of Rentaplus iteration 4 (Le bien new fields, QuickCalc page, Dashboard annonce link). All 8 new feature scenarios passed via Playwright on the public URL. Backend NOT tested per instructions.",
+  "backend_issues": {"critical": [], "minor": []},
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Simulator results panel", "issues": ["Recharts container warnings: 'The width(-1) and height(-1) of chart should be greater than 0'. Pre-existing chart sizing warning; non-blocking but worth fixing by setting an explicit min-height/aspect on ResponsiveContainer."]}
+    ]
+  },
+  "test_report_links": ["/app/test_reports/iteration_4.json"],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "QuickCalc: when only `taux` is provided (no prix, no loyer), useEffect returns null result correctly; OK.",
+    "Simulator buildPayload converts loyer when period='an' but the live monthlyLoyer calc and indicators ALSO already handle the conversion -> consistent.",
+    "Dashboard.jsx: url_annonce is rendered with target=_blank rel=noopener noreferrer (correct).",
+    "QuickCalc multiplier inputs persist to localStorage via key 'quickcalc_mult_is/ir' - validated.",
+    "Simulator step 1: 'titre' and 'url_annonce' are excluded from numeric coercion via STRING_FIELDS, saved as inputs - validated via dashboard show.",
+    "Minor: the test data 'Mon T2 Lyon TEST_AUTO' was created against demo account and not cleaned up. Main agent may want to delete it manually via dashboard if needed."
+  ],
+  "updated_files": [],
+  "success_rate": {"backend": "N/A (skipped)", "frontend": "100%"},
+  "test_credentials": "demo@rentaplus.fr / Demo1234! (used; login + save + dashboard verified)",
+  "seed_data_creation": "Created 1 simulation 'Mon T2 Lyon TEST_AUTO' with url_annonce=https://www.leboncoin.fr/test-listing on demo account. Not cleaned up.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "All new features (input-titre, input-url-annonce, input-surface, info-prix-m2/info-loyer-m2/info-rendement-brut live, QuickCalc 3-mode + advanced multipliers + localStorage persistence + continue->simulator auto-calc, dashboard annonce-link conditional rendering, save dialog prefill from titre) verified. Backend was at 17/17 from previous iterations and unchanged. Recharts width=-1 console warnings are pre-existing - investigate ResponsiveContainer parent sizing if it ever causes visual issues.",
+  "rca of the issue": "N/A - no bugs found.",
+  "detailed_results": {
+    "qc_viability_150k_3.5_900": {"qc-verdict-is": "A negocier, requis 1218€, marge -318€", "qc-verdict-ir": "A negocier, requis 1566€, marge -666€"},
+    "qc_required_rent": {"IS": "1218€/mois", "IR": "1566€/mois", "mensualite": "870€/mois"},
+    "qc_max_price": {"IS": "110845€", "IR": "86213€"},
+    "qc_advanced_localStorage": "quickcalc_mult_is and quickcalc_mult_ir update in localStorage on change",
+    "qc_continue": "Navigates to /simulateur with prefilled inputs and auto-calculate fires Results",
+    "le_bien_live_info": {"info-prix-m2 @surface=45": "3 333 €/m2", "info-prix-m2 @surface=50": "3 000 €/m2", "info-loyer-m2 @loyer900": "20 €/m2", "info-rendement-brut": "6,28 % (loyer 900, defaults)"},
+    "save_prefill_titre": "sim-name-input prefilled with 'Mon T2 Lyon TEST_AUTO'",
+    "dashboard_annonce_link": "annonce-link-<id> rendered with href=https://www.leboncoin.fr/test-listing on the simulation with url_annonce; absent on the simulation without it"
+  }
+}

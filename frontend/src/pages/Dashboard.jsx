@@ -16,7 +16,7 @@ import {
 import api, { eur, pct } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
-import { Plus, ArrowRight, TrashSimple, FolderOpen, House } from "@phosphor-icons/react";
+import { Plus, ArrowRight, TrashSimple, FolderOpen, House, LinkSimple } from "@phosphor-icons/react";
 
 function VerdictBadge({ verdict }) {
   const map = {
@@ -121,6 +121,18 @@ export default function Dashboard() {
                       </p>
                     </div>
                   </div>
+
+                  {sim.inputs?.url_annonce ? (
+                    <a
+                      href={sim.inputs.url_annonce}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      data-testid={`annonce-link-${sim.id}`}
+                      className="mt-4 inline-flex items-center gap-1.5 text-sm font-medium text-brand hover:underline"
+                    >
+                      <LinkSimple size={15} /> Voir l'annonce
+                    </a>
+                  ) : null}
 
                   <div className="mt-6 flex items-center gap-2 border-t border-border pt-4">
                     <Button

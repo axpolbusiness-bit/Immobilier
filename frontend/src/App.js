@@ -6,6 +6,7 @@ import { Toaster } from "@/components/ui/sonner";
 import Landing from "@/pages/Landing";
 import Auth from "@/pages/Auth";
 import Simulator from "@/pages/Simulator";
+import QuickCalc from "@/pages/QuickCalc";
 import Dashboard from "@/pages/Dashboard";
 
 function App() {
@@ -18,6 +19,7 @@ function App() {
             <Route path="/connexion" element={<Auth mode="login" />} />
             <Route path="/inscription" element={<Auth mode="register" />} />
             <Route path="/simulateur" element={<Simulator />} />
+            <Route path="/calcul-rapide" element={<QuickCalc />} />
             <Route
               path="/dashboard"
               element={

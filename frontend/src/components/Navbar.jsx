@@ -1,7 +1,7 @@
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import { Buildings, SignOut, Gauge, Calculator } from "@phosphor-icons/react";
+import { Buildings, SignOut, Gauge, Calculator, Lightning } from "@phosphor-icons/react";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
@@ -24,6 +24,15 @@ export default function Navbar() {
         </Link>
 
         <nav className="flex items-center gap-2 sm:gap-3">
+          <Link to="/calcul-rapide" data-testid="nav-calcul-rapide">
+            <Button
+              variant={pathname === "/calcul-rapide" ? "secondary" : "ghost"}
+              size="sm"
+              className="gap-1.5"
+            >
+              <Lightning size={16} /> <span className="hidden sm:inline">Calcul rapide</span>
+            </Button>
+          </Link>
           <Link to="/simulateur" data-testid="nav-simulateur">
             <Button
               variant={pathname === "/simulateur" ? "secondary" : "ghost"}

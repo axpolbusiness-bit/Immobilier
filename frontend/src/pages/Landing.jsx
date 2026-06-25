@@ -8,6 +8,7 @@ import {
   Scales,
   ChartLineUp,
   CheckCircle,
+  Lightning,
 } from "@phosphor-icons/react";
 
 const features = [
@@ -59,9 +60,9 @@ export default function Landing() {
                   Tester un projet <ArrowRight weight="bold" size={18} />
                 </Button>
               </Link>
-              <Link to="/connexion" data-testid="hero-login-link">
-                <Button variant="outline" size="lg" className="h-12 px-7 text-base">
-                  J'ai deja un compte
+              <Link to="/calcul-rapide" data-testid="hero-quickcalc-link">
+                <Button variant="outline" size="lg" className="h-12 gap-2 px-7 text-base">
+                  <Lightning weight="fill" size={18} /> Calcul rapide
                 </Button>
               </Link>
             </div>

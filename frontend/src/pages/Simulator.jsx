@@ -24,10 +24,13 @@ import {
 import api, { eur } from "@/lib/api";
 import { useAuth } from "@/context/AuthContext";
 import { toast } from "sonner";
-import { House, Bank, Scales, ArrowLeft, ArrowRight, FloppyDisk } from "@phosphor-icons/react";
+import { House, Bank, Scales, ArrowLeft, ArrowRight, FloppyDisk, LinkSimple } from "@phosphor-icons/react";
 
 const DEFAULTS = {
+  titre: "",
+  url_annonce: "",
   prix_bien: 150000,
+  surface: 45,
   frais_notaire_pct: 8,
   travaux: 10000,
   apport: 20000,
@@ -42,6 +45,8 @@ const DEFAULTS = {
   assurance_credit_pct: 0.36,
   fiscalite: { active: false, regime: "nue", tmi: 30 },
 };
+
+const STRING_FIELDS = ["titre", "url_annonce"];
 
 const STEPS = [
   { id: 1, label: "Le bien", icon: House },
@@ -150,6 +155,8 @@ export default function Simulator() {
   const setField = (name, value) =>
     setForm((f) => ({ ...f, [name]: value === "" ? "" : Number(value) }));
 
+  const setText = (name, value) => setForm((f) => ({ ...f, [name]: value }));
+
   const togglePeriod = (name, newPeriod) => {
     if (periods[name] === newPeriod) return;
     setForm((f) => {
@@ -167,7 +174,8 @@ export default function Simulator() {
   const buildPayload = (data) => {
     const p = { ...data };
     Object.keys(p).forEach((k) => {
-      if (k !== "fiscalite" && (p[k] === "" || p[k] === null)) p[k] = 0;
+      if (k !== "fiscalite" && !STRING_FIELDS.includes(k) && (p[k] === "" || p[k] === null))
+        p[k] = 0;
     });
     // Conversion vers les unites attendues par le backend
     if (periods.loyer_mensuel === "an") p.loyer_mensuel = (Number(p.loyer_mensuel) || 0) / 12;
@@ -176,6 +184,18 @@ export default function Simulator() {
     });
     return p;
   };
+
+  // Indicateurs utiles en direct (etape Le bien)
+  const surface = Number(form.surface) || 0;
+  const monthlyLoyer =
+    periods.loyer_mensuel === "an" ? (Number(form.loyer_mensuel) || 0) / 12 : (Number(form.loyer_mensuel) || 0);
+  const prixM2 = surface > 0 ? (Number(form.prix_bien) || 0) / surface : 0;
+  const loyerM2 = surface > 0 ? monthlyLoyer / surface : 0;
+  const coutTotalIndic =
+    (Number(form.prix_bien) || 0) * (1 + (Number(form.frais_notaire_pct) || 0) / 100) +
+    (Number(form.travaux) || 0);
+  const rendementBrutIndic =
+    coutTotalIndic > 0 ? ((monthlyLoyer * 12) / coutTotalIndic) * 100 : 0;
 
   const calculate = async (data = form) => {
     setLoading(true);
@@ -248,16 +268,68 @@ export default function Simulator() {
         {/* Form card */}
         <div className="mt-6 rounded border border-border bg-background p-6 sm:p-8">
           {step === 1 && (
-            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 animate-fade-up">
-              <NumField label="Prix du bien" name="prix_bien" value={form.prix_bien} onChange={setField} suffix="EUR" testid="input-prix" />
-              <NumField label="Frais de notaire" name="frais_notaire_pct" value={form.frais_notaire_pct} onChange={setField} suffix="%" testid="input-notaire" />
-              <NumField label="Travaux" name="travaux" value={form.travaux} onChange={setField} suffix="EUR" testid="input-travaux" />
-              <PeriodField label="Loyer (hors charges)" name="loyer_mensuel" value={form.loyer_mensuel} period={periods.loyer_mensuel} onChange={setField} onTogglePeriod={togglePeriod} testid="input-loyer" />
-              <PeriodField label="Charges copro non recuperables" name="charges_copro_annuel" value={form.charges_copro_annuel} period={periods.charges_copro_annuel} onChange={setField} onTogglePeriod={togglePeriod} testid="input-copro" />
-              <PeriodField label="Taxe fonciere" name="taxe_fonciere" value={form.taxe_fonciere} period={periods.taxe_fonciere} onChange={setField} onTogglePeriod={togglePeriod} testid="input-taxe" />
-              <PeriodField label="Assurance PNO" name="assurance_pno" value={form.assurance_pno} period={periods.assurance_pno} onChange={setField} onTogglePeriod={togglePeriod} testid="input-pno" />
-              <NumField label="Frais de gestion" name="gestion_pct" value={form.gestion_pct} onChange={setField} suffix="% loyer" testid="input-gestion" />
-              <NumField label="Vacance locative" name="vacance_pct" value={form.vacance_pct} onChange={setField} suffix="%" testid="input-vacance" />
+            <div className="space-y-5 animate-fade-up">
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="titre">Titre du projet</Label>
+                  <Input
+                    id="titre"
+                    data-testid="input-titre"
+                    value={form.titre}
+                    onChange={(e) => setText("titre", e.target.value)}
+                    placeholder="Ex: Appartement T2 - Lyon 7e"
+                  />
+                </div>
+                <div className="space-y-1.5 sm:col-span-2">
+                  <Label htmlFor="url_annonce">Lien de l'annonce (optionnel)</Label>
+                  <div className="relative">
+                    <LinkSimple size={16} className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground" />
+                    <Input
+                      id="url_annonce"
+                      data-testid="input-url-annonce"
+                      value={form.url_annonce}
+                      onChange={(e) => setText("url_annonce", e.target.value)}
+                      placeholder="https://www.leboncoin.fr/..."
+                      className="pl-9"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                <NumField label="Prix du bien" name="prix_bien" value={form.prix_bien} onChange={setField} suffix="EUR" testid="input-prix" />
+                <NumField label="Surface" name="surface" value={form.surface} onChange={setField} suffix="m2" testid="input-surface" />
+                <NumField label="Frais de notaire" name="frais_notaire_pct" value={form.frais_notaire_pct} onChange={setField} suffix="%" testid="input-notaire" />
+                <NumField label="Travaux" name="travaux" value={form.travaux} onChange={setField} suffix="EUR" testid="input-travaux" />
+                <PeriodField label="Loyer (hors charges)" name="loyer_mensuel" value={form.loyer_mensuel} period={periods.loyer_mensuel} onChange={setField} onTogglePeriod={togglePeriod} testid="input-loyer" />
+                <PeriodField label="Charges copro non recuperables" name="charges_copro_annuel" value={form.charges_copro_annuel} period={periods.charges_copro_annuel} onChange={setField} onTogglePeriod={togglePeriod} testid="input-copro" />
+                <PeriodField label="Taxe fonciere" name="taxe_fonciere" value={form.taxe_fonciere} period={periods.taxe_fonciere} onChange={setField} onTogglePeriod={togglePeriod} testid="input-taxe" />
+                <PeriodField label="Assurance PNO" name="assurance_pno" value={form.assurance_pno} period={periods.assurance_pno} onChange={setField} onTogglePeriod={togglePeriod} testid="input-pno" />
+                <NumField label="Frais de gestion" name="gestion_pct" value={form.gestion_pct} onChange={setField} suffix="% loyer" testid="input-gestion" />
+                <NumField label="Vacance locative" name="vacance_pct" value={form.vacance_pct} onChange={setField} suffix="%" testid="input-vacance" />
+              </div>
+
+              {/* Indicateurs utiles en direct */}
+              <div className="grid grid-cols-1 gap-px overflow-hidden rounded border border-border bg-border sm:grid-cols-3">
+                <div className="bg-secondary/40 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">Prix au m2</p>
+                  <p data-testid="info-prix-m2" className="mt-1 font-tabular text-xl font-bold">
+                    {surface > 0 ? eur(prixM2) : "—"}{surface > 0 ? "/m2" : ""}
+                  </p>
+                </div>
+                <div className="bg-secondary/40 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">Loyer au m2</p>
+                  <p data-testid="info-loyer-m2" className="mt-1 font-tabular text-xl font-bold">
+                    {surface > 0 ? `${eur(loyerM2)}/m2` : "—"}
+                  </p>
+                </div>
+                <div className="bg-secondary/40 p-4">
+                  <p className="text-xs font-semibold uppercase tracking-[0.15em] text-muted-foreground">Rendement brut indicatif</p>
+                  <p data-testid="info-rendement-brut" className={`mt-1 font-tabular text-xl font-bold ${rendementBrutIndic >= 5 ? "text-success" : ""}`}>
+                    {rendementBrutIndic.toFixed(2).replace(".", ",")} %
+                  </p>
+                </div>
+              </div>
             </div>
           )}
 
@@ -376,7 +448,7 @@ export default function Simulator() {
           <div className="mt-10">
             <div className="mb-6 flex items-center justify-between">
               <h2 className="font-heading text-2xl font-semibold tracking-tight">Resultats</h2>
-              <Button data-testid="open-save" onClick={() => setSaveOpen(true)} variant="outline" className="gap-1.5">
+              <Button data-testid="open-save" onClick={() => { setSimName(form.titre || ""); setSaveOpen(true); }} variant="outline" className="gap-1.5">
                 <FloppyDisk size={16} /> Sauvegarder
               </Button>
             </div>
