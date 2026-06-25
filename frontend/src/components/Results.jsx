@@ -2,6 +2,8 @@ import {
   ResponsiveContainer,
   LineChart,
   Line,
+  BarChart,
+  Bar,
   XAxis,
   YAxis,
   Tooltip,
@@ -203,6 +205,87 @@ export default function Results({ results }) {
                 <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{l.description}</p>
               </div>
             ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tresorerie mensuelle annee type */}
+      {r.tresorerie_mensuelle && r.tresorerie_mensuelle.length > 0 && (
+        <div className="rounded border border-border bg-background p-6" data-testid="tresorerie-section">
+          <h4 className="font-heading text-lg font-medium">Tresorerie mensuelle (annee type)</h4>
+          <p className="text-sm text-muted-foreground">
+            Vue reelle des flux : la taxe fonciere est payee en une fois en{" "}
+            <span className="font-medium text-foreground">{r.mois_taxe_fonciere}</span>
+            {r.fiscalite_active && r.mois_impots ? (
+              <>
+                {" "}et l'impot en{" "}
+                <span className="font-medium text-foreground">{r.mois_impots}</span>
+              </>
+            ) : null}
+            , et non lisses sur 12 mois.
+          </p>
+          <div className="mt-4 h-64">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={r.tresorerie_mensuelle} margin={{ top: 5, right: 10, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="#E2E8F0" vertical={false} />
+                <XAxis dataKey="mois_nom" tick={{ fontSize: 11 }} stroke="#475569" />
+                <YAxis tick={{ fontSize: 12 }} stroke="#475569" width={55}
+                  tickFormatter={(val) => `${Math.round(val)}`} />
+                <Tooltip
+                  formatter={(val, name) => [eur(val), name]}
+                  labelFormatter={(l) => `Mois : ${l}`}
+                />
+                <Bar dataKey="cashflow" name="Cash-flow" radius={[3, 3, 0, 0]}>
+                  {r.tresorerie_mensuelle.map((m, i) => (
+                    <Cell key={i} fill={m.cashflow >= 0 ? "#10B981" : "#EF4444"} />
+                  ))}
+                </Bar>
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <div className="mt-4 max-h-80 overflow-auto">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Mois</TableHead>
+                  <TableHead className="text-right">Loyer percu</TableHead>
+                  <TableHead className="text-right">Charges + credit</TableHead>
+                  <TableHead className="text-right">Taxe fonciere</TableHead>
+                  {r.fiscalite_active && <TableHead className="text-right">Impots</TableHead>}
+                  <TableHead className="text-right">Cash-flow du mois</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {r.tresorerie_mensuelle.map((m) => (
+                  <TableRow key={m.mois} data-testid={`tresorerie-row-${m.mois}`}>
+                    <TableCell className="font-medium">{m.mois_nom}</TableCell>
+                    <TableCell className="text-right font-tabular">{eur(m.entrees)}</TableCell>
+                    <TableCell className="text-right font-tabular text-muted-foreground">
+                      -{eur(m.charges_courantes)}
+                    </TableCell>
+                    <TableCell className="text-right font-tabular">
+                      {m.taxe_fonciere > 0 ? (
+                        <span className="font-semibold text-danger">-{eur(m.taxe_fonciere)}</span>
+                      ) : (
+                        <span className="text-muted-foreground">-</span>
+                      )}
+                    </TableCell>
+                    {r.fiscalite_active && (
+                      <TableCell className="text-right font-tabular">
+                        {m.impots > 0 ? (
+                          <span className="font-semibold text-danger">-{eur(m.impots)}</span>
+                        ) : (
+                          <span className="text-muted-foreground">-</span>
+                        )}
+                      </TableCell>
+                    )}
+                    <TableCell className={`text-right font-tabular font-semibold ${m.cashflow >= 0 ? "text-success" : "text-danger"}`}>
+                      {eur(m.cashflow)}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         </div>
       )}

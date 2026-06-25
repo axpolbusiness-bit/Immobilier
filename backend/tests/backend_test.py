@@ -171,6 +171,64 @@ class TestCalculate:
                 assert abs(d["impot_annuel"] - expected_with_ps) < 1.0, \
                     f"{regime}: impot={d['impot_annuel']} expected~{expected_with_ps}"
 
+    # --- Tresorerie mensuelle (annee type) - NEW ---
+    def test_tresorerie_mensuelle_structure_and_lumpy_payments(self, http):
+        """The /api/calculate response must include tresorerie_mensuelle (12 rows)
+        with taxe_fonciere only in September and impots only in June (when fiscalite)."""
+        payload = {**NEGATIVE_INPUTS,
+                   "fiscalite": {"active": True, "regime": "micro_bic", "tmi": 30}}
+        r = http.post(f"{API}/calculate", json=payload)
+        assert r.status_code == 200, r.text
+        d = r.json()
+        # Top-level keys
+        assert "tresorerie_mensuelle" in d
+        assert d.get("mois_taxe_fonciere") == "Sep"
+        assert d.get("mois_impots") == "Juin"
+        assert d.get("taxe_fonciere_annuelle") == NEGATIVE_INPUTS["taxe_fonciere"]
+        tres = d["tresorerie_mensuelle"]
+        assert isinstance(tres, list) and len(tres) == 12
+        # Each row has the required fields
+        required = {"mois", "mois_nom", "entrees", "charges_courantes",
+                    "taxe_fonciere", "impots", "cashflow", "cumul"}
+        for row in tres:
+            assert required.issubset(row.keys()), f"missing in row {row}"
+        # Taxe fonciere only in Sep (mois=9)
+        for row in tres:
+            if row["mois"] == 9:
+                assert row["taxe_fonciere"] > 0, "Sep must carry taxe fonciere"
+                assert abs(row["taxe_fonciere"] - NEGATIVE_INPUTS["taxe_fonciere"]) < 0.5
+            else:
+                assert row["taxe_fonciere"] == 0, f"taxe_fonciere should be 0 in {row['mois_nom']}"
+        # Impots only in June (mois=6) when fiscalite active and impot_annuel>0
+        assert d["impot_annuel"] > 0, "micro_bic + TMI 30 must yield positive impot"
+        for row in tres:
+            if row["mois"] == 6:
+                assert row["impots"] > 0, "June must carry impot"
+                assert abs(row["impots"] - d["impot_annuel"]) < 0.5
+            else:
+                assert row["impots"] == 0, f"impots should be 0 in {row['mois_nom']}"
+        # Sum of monthly cashflows ~ cashflow_annuel
+        total = round(sum(row["cashflow"] for row in tres), 2)
+        assert abs(total - d["cashflow_annuel"]) < 1.0, \
+            f"sum monthly={total} vs annual={d['cashflow_annuel']}"
+        # Cumul on December equals total
+        assert abs(tres[-1]["cumul"] - total) < 0.5
+
+    def test_tresorerie_mensuelle_no_fiscalite(self, http):
+        """When fiscalite inactive, impots=0 every month, mois_impots is None."""
+        r = http.post(f"{API}/calculate", json=NEGATIVE_INPUTS)
+        assert r.status_code == 200
+        d = r.json()
+        assert d.get("mois_impots") is None
+        assert d.get("mois_taxe_fonciere") == "Sep"
+        tres = d["tresorerie_mensuelle"]
+        assert len(tres) == 12
+        for row in tres:
+            assert row["impots"] == 0
+        # Sep still has taxe_fonciere
+        sep = next(r for r in tres if r["mois"] == 9)
+        assert sep["taxe_fonciere"] == NEGATIVE_INPUTS["taxe_fonciere"]
+
     def test_calculate_profitable_no_leviers(self, http):
         # Very strong rent -> cashflow should be positive
         payload = {**NEGATIVE_INPUTS, "loyer_mensuel": 3000, "apport": 50000}

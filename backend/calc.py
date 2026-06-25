@@ -8,6 +8,12 @@ IS_RATE_REDUCED = 0.15   # taux reduit PME jusqu'au seuil
 IS_RATE_NORMAL = 0.25    # taux normal au-dela
 IS_THRESHOLD = 42500     # seuil du taux reduit (par exercice de 12 mois)
 
+# Mois reels des paiements ponctuels (tresorerie mensuelle annee type)
+MOIS_NOMS = ["Jan", "Fev", "Mar", "Avr", "Mai", "Juin",
+             "Juil", "Aout", "Sep", "Oct", "Nov", "Dec"]
+MOIS_TAXE_FONCIERE = 9   # septembre
+MOIS_IMPOTS = 6          # juin
+
 
 def annuity_payment(principal: float, annual_rate_pct: float, years: int) -> float:
     """Mensualite d'un pret a annuites constantes (hors assurance)."""
@@ -176,6 +182,29 @@ def compute(data: dict, with_levers: bool = True) -> dict:
         evolution.append({"annee": y, "cashflow_annuel": round(annual_cf, 2),
                           "cumul": round(cumul, 2)})
 
+    # Tresorerie mensuelle (annee type) avec paiements ponctuels reels :
+    # la taxe fonciere est prelevee une seule fois (septembre) et l'impot une
+    # seule fois (juin), au lieu d'etre lisses sur 12 mois.
+    charges_recurrentes_mensuelles = (charges_copro_annuel + assurance_pno + gestion_annuel) / 12
+    tresorerie = []
+    cumul_annee = 0.0
+    for m in range(1, 13):
+        taxe_du_mois = taxe_fonciere if m == MOIS_TAXE_FONCIERE else 0.0
+        impot_du_mois = impot_annuel if (fisc_active and m == MOIS_IMPOTS) else 0.0
+        sorties = charges_recurrentes_mensuelles + cout_credit_mensuel + taxe_du_mois + impot_du_mois
+        cf_mois = revenu_mensuel - sorties
+        cumul_annee += cf_mois
+        tresorerie.append({
+            "mois": m,
+            "mois_nom": MOIS_NOMS[m - 1],
+            "entrees": round(revenu_mensuel, 2),
+            "charges_courantes": round(charges_recurrentes_mensuelles + cout_credit_mensuel, 2),
+            "taxe_fonciere": round(taxe_du_mois, 2),
+            "impots": round(impot_du_mois, 2),
+            "cashflow": round(cf_mois, 2),
+            "cumul": round(cumul_annee, 2),
+        })
+
     return {
         "cout_total": cout_total,
         "frais_notaire": frais_notaire,
@@ -195,12 +224,16 @@ def compute(data: dict, with_levers: bool = True) -> dict:
         "amortissement_annuel": amortissement_annuel if fisc_active else None,
         "impot_annuel": round(impot_annuel, 2) if fisc_active else None,
         "impot_mensuel": impot_mensuel if fisc_active else None,
+        "taxe_fonciere_annuelle": round(taxe_fonciere, 2),
+        "mois_taxe_fonciere": MOIS_NOMS[MOIS_TAXE_FONCIERE - 1],
+        "mois_impots": MOIS_NOMS[MOIS_IMPOTS - 1] if fisc_active else None,
         "rentable": rentable,
         "verdict": verdict,
         "leviers": leviers,
         "tableau_amortissement": schedule,
         "repartition_charges": repartition,
         "evolution_cashflow": evolution,
+        "tresorerie_mensuelle": tresorerie,
     }
 
 

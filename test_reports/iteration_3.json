@@ -1,0 +1,38 @@
+{
+  "summary": "Tested NEW Rentaplus feature 'Tresorerie mensuelle (annee type)' with lumpy taxe fonciere (Sep) + impots (Juin) payments. Backend: 17/17 pytest pass including 2 new tests (test_tresorerie_mensuelle_structure_and_lumpy_payments using micro_bic+TMI30 -> base_imposable=4500, impot_annuel=2124€ all in June row; test_tresorerie_mensuelle_no_fiscalite -> mois_impots=None, taxe still in Sep). Verified sum(monthly cashflows)=cashflow_annuel within 1€, cumul[12]==total, 12 rows with required fields (mois, mois_nom, entrees, charges_courantes, taxe_fonciere, impots, cashflow, cumul), mois_taxe_fonciere='Sep', mois_impots='Juin' when fiscalite active. Frontend: data-testid='tresorerie-section' renders correctly with title 'Tresorerie mensuelle (annee type)', subtitle correctly switches between 'payee en une fois en Sep' (no fiscalite) and '...en Sep et l'impot en Juin' (with fiscalite). Bar chart shows 12 bars (recharts-bar-rectangle count=12) with red cells for negative months and bigger lumpy bars on Juin and Sep. Table has 12 rows with data-testid tresorerie-row-1..12. Sep row shows '-900 €' in red (text-danger) for taxe fonciere; Juin row shows '-2 974 €' in red for impots when fiscalite active. Headers correctly include the 'Impots' column only when fiscalite is on. Regression: verdict, metrics (rendement brut 5.23%, net 3.66%, cashflow -402€/mois without fisc, -650€/mois with nue fisc), leviers (loyer, prix, apport), repartition pie, cash-flow cumule line, amortization table all still render. Backend simulations CRUD + user isolation green.",
+  "backend_issues": {
+    "critical": [],
+    "minor": [
+      {"endpoint": "/api/simulations/{id}", "issue": "Invalid ObjectId string still returns 500 (carryover from iter1, not blocking)."}
+    ]
+  },
+  "frontend_issues": {
+    "ui_bugs": [],
+    "integration_issues": [],
+    "design_issues": [
+      {"screen": "Results - Tresorerie bar chart", "issues": ["Lumpy Juin bar (-3301€ with fisc) is so large vs normal months that the y-axis dwarfs the other 10 bars - visually correct but the small bars look almost flat. Cosmetic only."]}
+    ]
+  },
+  "test_report_links": [
+    "/app/backend/tests/backend_test.py",
+    "/app/test_reports/pytest/pytest_results.xml"
+  ],
+  "action_items": [],
+  "critical_code_review_comments": [
+    "calc.py: MOIS_TAXE_FONCIERE=9 (Sep) and MOIS_IMPOTS=6 (Juin) are correct constants. The monthly loop in compute() correctly assigns the full taxe_fonciere/impot_annuel to a single month and 0 elsewhere; cumul is properly accumulated.",
+    "calc.py: charges_recurrentes_mensuelles = (charges_copro_annuel + assurance_pno + gestion_annuel) / 12 - this excludes taxe_fonciere from the monthly smoothing (good, since it's now a lump in Sep). Note: gestion is left smoothed which is realistic.",
+    "Results.jsx: 'Impots' column is conditionally rendered only when fiscalite_active - good defensive UX. Bar Cell colors driven by m.cashflow >= 0 (green) else red, exactly as required.",
+    "Results.jsx: Subtitle uses conditional rendering (fiscalite_active && mois_impots) - resilient when impot_annuel=0 even with active fiscalite (mois_impots remains 'Juin' though - one might want to hide the 'Juin' sentence in that edge case, minor).",
+    "Sum-of-monthly-cashflows equals cashflow_annuel exactly because the monthly cashflow uses revenu_mensuel - sorties (impot is the FULL annual amount in June, not lissed), so totals reconcile by construction. Confirmed via pytest assert abs(total - cashflow_annuel) < 1.0."
+  ],
+  "updated_files": [
+    "/app/backend/tests/backend_test.py (added test_tresorerie_mensuelle_structure_and_lumpy_payments + test_tresorerie_mensuelle_no_fiscalite)"
+  ],
+  "success_rate": {"backend": "100% (17/17)", "frontend": "100% on new tresorerie section (default scenario + fiscalite active scenario)"},
+  "test_credentials": "demo@rentaplus.fr / Demo1234! - verified working",
+  "seed_data_creation": "Test users created via /api/auth/register inside pytest (iso_*, test_user_* prefixed). Cleanup performed.",
+  "retest_needed": false,
+  "main_agent_can_self_test": true,
+  "context_for_next_testing_agent": "Tresorerie feature uses backend constants MOIS_TAXE_FONCIERE=9, MOIS_IMPOTS=6, MOIS_NOMS list (Jan..Dec). Calculate response now exposes: tresorerie_mensuelle (12 rows), mois_taxe_fonciere, mois_impots, taxe_fonciere_annuelle. Frontend testids: tresorerie-section, tresorerie-row-1..12. Regime selector is a <select> (testid select-regime), not radio buttons - to switch regimes via playwright use select_option. Default 'nue' regime already yields impot>0 when fiscalite active so the June row populates without changing regime. Recharts ResponsiveContainer width=-1 console warnings appear during initial render but do not affect final rendering.",
+  "rca of the issue": "No issues. All target behaviour reproduced and verified end-to-end. Lumpy payments correctly placed in Sep (taxe) and Juin (impot)."
+}
