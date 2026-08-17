@@ -20,11 +20,9 @@ import {
   XCircle,
 } from "@phosphor-icons/react";
 
-const MONTHS = 240; // 20 ans
-
 export default function QuickCalc() {
   const navigate = useNavigate();
-  const [data, setData] = useState({ prix: "", taux: "", loyer: "", mode: "mois" });
+  const [data, setData] = useState({ prix: "", taux: "", loyer: "", mode: "mois", duree: 20 });
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [mult, setMult] = useState(() => ({
     is: parseFloat(localStorage.getItem("quickcalc_mult_is")) || 1.4,
@@ -45,6 +43,7 @@ export default function QuickCalc() {
     const rate = parseFloat(data.taux) || 0;
     const rawRent = parseFloat(data.loyer) || 0;
     const rent = data.mode === "an" ? rawRent / 12 : rawRent;
+    const months = (parseInt(data.duree) || 20) * 12;
 
     if (rate === 0) {
       setResult(null);
@@ -52,11 +51,11 @@ export default function QuickCalc() {
     }
     const mr = rate / 100 / 12;
     const payment =
-      price > 0 ? (price * mr * Math.pow(1 + mr, MONTHS)) / (Math.pow(1 + mr, MONTHS) - 1) : 0;
+      price > 0 ? (price * mr * Math.pow(1 + mr, months)) / (Math.pow(1 + mr, months) - 1) : 0;
     const requiredIS = payment * mult.is;
     const requiredIR = payment * mult.ir;
-    const maxPriceIS = rent > 0 ? (rent / mult.is / mr) * (1 - Math.pow(1 + mr, -MONTHS)) : 0;
-    const maxPriceIR = rent > 0 ? (rent / mult.ir / mr) * (1 - Math.pow(1 + mr, -MONTHS)) : 0;
+    const maxPriceIS = rent > 0 ? (rent / mult.is / mr) * (1 - Math.pow(1 + mr, -months)) : 0;
+    const maxPriceIR = rent > 0 ? (rent / mult.ir / mr) * (1 - Math.pow(1 + mr, -months)) : 0;
 
     if (price > 0 && !rent) {
       setResult({ type: "rent", payment, requiredIS, requiredIR });
@@ -85,7 +84,7 @@ export default function QuickCalc() {
           prix_bien: parseFloat(data.prix) || 0,
           taux_credit: parseFloat(data.taux) || 0,
           loyer_mensuel: data.mode === "an" ? rawRent / 12 : rawRent,
-          duree_credit: 20,
+          duree_credit: parseInt(data.duree) || 20,
         },
       },
     });
@@ -108,7 +107,7 @@ export default function QuickCalc() {
 
         {/* Form */}
         <div className="mt-8 rounded border border-border bg-background p-6 sm:p-8">
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-4">
             <div className="space-y-1.5">
               <Label htmlFor="qc-prix">Prix d'achat</Label>
               <div className="relative">
@@ -141,6 +140,23 @@ export default function QuickCalc() {
                 />
                 <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
                   %
+                </span>
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="qc-duree">Duree du credit</Label>
+              <div className="relative">
+                <Input
+                  id="qc-duree"
+                  type="number"
+                  data-testid="qc-duree"
+                  value={data.duree}
+                  onChange={(e) => set("duree", e.target.value)}
+                  placeholder="20"
+                  className="font-tabular pr-10"
+                />
+                <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-sm text-muted-foreground">
+                  ans
                 </span>
               </div>
             </div>
