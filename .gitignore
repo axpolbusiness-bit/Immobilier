@@ -88,3 +88,10 @@ credentials.json
 *.key
 .credentials
 archive.zip
+
+# ---- Docker self-hosted deployment ----
+# On committe .env.example mais jamais les .env reels
+!.env.example
+backend/.env
+frontend/.env
+frontend/build/
